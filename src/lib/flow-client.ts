@@ -36,7 +36,7 @@ export async function dispatchToPowerAutomate(
 
   // Double-check every mention entry matches reporterEmail right before network call
   const targetEmail = payload.reporterEmail.trim().toLowerCase();
-  for (const m of payload.mentions) {
+  for (const m of 'mentions' in payload ? payload.mentions : []) {
     if (m.mentioned.address.trim().toLowerCase() !== targetEmail) {
       throw new Error(
         `Safety check blocked send: mention address "${m.mentioned.address}" does not match reporter "${targetEmail}".`

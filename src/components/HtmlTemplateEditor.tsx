@@ -177,21 +177,21 @@ export function HtmlTemplateEditor({
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
       {/* Editor */}
       <Card className="lg:col-span-7">
-        <CardContent className="p-6 space-y-6">
+        <CardContent className="p-8 sm:pt-8">
           {/* Subject */}
           {!isReplyTemplate ? (
-            <div className="space-y-2">
-              <Label htmlFor="tpl-subject">Subject</Label>
+            <div className="mb-7 pt-1">
+              <Label htmlFor="tpl-subject" className="mb-3">Subject</Label>
               <Input
                 id="tpl-subject"
                 value={subject}
                 onChange={(e) => setSubject(e.target.value)}
                 placeholder="{{ticket}} | Onboarding {{userEmail}}"
-                className="font-mono"
+                className="h-12 px-4 py-3 text-[15px] leading-6 tracking-normal"
               />
             </div>
           ) : (
-            <div className="space-y-1.5">
+            <div className="mb-7 space-y-1.5">
               <Label>Subject</Label>
               <p className="text-xs text-muted-foreground">
                 Replies automatically on Email 1&apos;s thread (<span className="font-mono text-foreground">Re: {livePreview.subject}</span>).
@@ -200,7 +200,7 @@ export function HtmlTemplateEditor({
           )}
 
           {/* Body */}
-          <div className="space-y-3">
+          <div className="mb-7 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <Label>Body</Label>
               <div className="inline-flex rounded-md border border-border p-0.5 bg-secondary/40">
@@ -326,7 +326,7 @@ export function HtmlTemplateEditor({
           </div>
 
           {/* Actions */}
-          <div className="flex items-center justify-between gap-3 pt-2 border-t border-border">
+          <div className="flex items-center justify-between gap-3 pt-5 border-t border-border">
             <Button variant="ghost" size="sm" onClick={onResetDefault}>
               <RotateCcw className="h-3.5 w-3.5" />
               <span>Reset Default</span>

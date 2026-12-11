@@ -58,7 +58,7 @@ Treat the webhook URL like a password. Anyone with it can trigger your flow.
 6. Step 2: check the file, then click **Review Email 1**.
 7. Step 3: check recipient, subject, attachment and message, then click **Send Email 1**.
 8. Step 4: check the reply, then click **Send Password Reply**.
-9. Click **New Ticket** for the next one.
+9. After the password reply, the extension opens a Teams chat draft for the reporter. If the composer is empty for a first-time external chat, use **Copy Message** in the extension and paste it into Teams. Apply bold with Teams' formatting controls, then send. Click **New Ticket** for the next one.
 
 Changed a value after creating the ZIP? A **Replace ZIP** bar appears. Click it to overwrite the old file. If you change it after Email 1 was sent, resend Email 1 before the reply.
 
@@ -72,6 +72,15 @@ Open **Templates** in the extension.
 - Variables: `{{ticket}}`, `{{userEmail}}`, `{{zipPassword}}`, `{{zipFileName}}`, `{{reporterEmail}}`.
 - Signature and sign-off are not in the templates. Outlook adds your own signature.
 
+## Microsoft Teams update
+
+- A separate Teams template is prefilled in a direct chat draft after the email flow, opening the Teams desktop app rather than the web launcher.
+- The Teams recipient defaults to the Reporter Email fetched from Jira and can be changed in the side panel.
+- Reporter Name is synced from Jira and editable; changing an already populated reporter email clears the old name to avoid greeting or tagging the wrong person.
+- Power Automate handles email only. After Email 2, the extension opens a Teams chat draft addressed by the reporter email and fills in the Teams template.
+- The Teams draft link only prefills plain text. To bold the reporter name and created account email, select each in Teams and use the formatting toolbar or Ctrl+B before sending. This is not a real @mention and does not notify the reporter. You send the message yourself in Teams; the extension does not send it. The Teams desktop app must be installed and associated with the `msteams://` protocol.
+- The recipient must be reachable through your Teams external access/federation policy. Enable or disable this handoff under **Templates > Settings**.
+
 ## ZIP encryption
 
 - **ZipCrypto** (default): opens in Windows File Explorer without extra software.
@@ -84,7 +93,6 @@ Change it in **Templates > Settings**.
 | Problem | Fix |
 |---|---|
 | `Empty Content-Type provided` | On every POST, PATCH action set Body to `{}` (or the real body) and Content-Type to `application/json`. |
-| `unable to deserialize` | Build the body in the Compose action, not as typed text. Do not send a `mentions` array. |
 | `Method 'PATCH/MERGE' not allowed for 'createReply'` | `Patch_Reply_Draft` URI must end at the message id, with no `/createReply`. |
 | Reporter email empty | Jira hides it for some users. Type it once, the extension remembers it. |
 | Reply does not thread | Subject must match Email 1 exactly. Wait a few seconds after Email 1, or raise the wait in settings. |

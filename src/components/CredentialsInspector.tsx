@@ -72,7 +72,7 @@ export function CredentialsInspector({
           </div>
 
           <div className="sm:col-span-8 space-y-2">
-            <Label htmlFor="field-reporter-email">Reporter Email</Label>
+            <Label htmlFor="field-reporter-email">Reporter Email (used for Email and Teams)</Label>
             <Input
               id="field-reporter-email"
               type="email"
@@ -82,6 +82,16 @@ export function CredentialsInspector({
               className="font-mono"
             />
           </div>
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="field-reporter-name">Reporter Name (used in Teams greeting)</Label>
+          <Input
+            id="field-reporter-name"
+            placeholder="Reporter display name"
+            value={draft.reporterName}
+            onChange={(e) => onChange({ reporterName: e.target.value })}
+          />
         </div>
 
         {/* User Email */}

@@ -17,6 +17,7 @@ export const TEMPLATE_VARIABLES: TemplateVariableSpec[] = [
   { token: '{{userEmail}}', label: 'User Email' },
   { token: '{{zipPassword}}', label: 'ZIP Password' },
   { token: '{{zipFileName}}', label: 'ZIP File' },
+  { token: '{{reporterName}}', label: 'Reporter Name' },
   { token: '{{reporterEmail}}', label: 'Reporter Email' },
 ];
 
@@ -60,6 +61,30 @@ export interface RenderedEmailResult {
   safetyError: string | null;
 }
 
+export function renderTeamsTemplate(params: {
+  bodyText: string;
+  draft: OnboardingDraft;
+}): string {
+  const { bodyText, draft } = params;
+  const exactReporterEmail = draft.reporterEmail.trim().toLowerCase();
+  const cleanTicket = normalizeTicket(draft.ticket);
+  const scalarMap: Record<string, string> = {
+    '{{ticket}}': cleanTicket,
+    '{{userEmail}}': draft.userEmail.trim(),
+    '{{tempPassword}}': draft.tempPassword,
+    '{{zipPassword}}': draft.zipPassword,
+    '{{zipFileName}}': `${cleanTicket}.zip`,
+    '{{reporterName}}': draft.reporterName.trim() || exactReporterEmail,
+    '{{reporterEmail}}': exactReporterEmail,
+  };
+
+  let message = bodyText;
+  for (const [token, val] of Object.entries(scalarMap)) {
+    message = message.split(token).join(val);
+  }
+  return message.trim();
+}
+
 export function renderEmailTemplate(params: {
   template: EmailTemplate;
   draft: OnboardingDraft;
@@ -75,7 +100,7 @@ export function renderEmailTemplate(params: {
     '{{tempPassword}}': draft.tempPassword,
     '{{zipPassword}}': draft.zipPassword,
     '{{zipFileName}}': zipFileName,
-    '{{reporterName}}': exactReporterEmail,
+    '{{reporterName}}': draft.reporterName.trim() || exactReporterEmail,
     '{{reporterEmail}}': exactReporterEmail,
   };
 

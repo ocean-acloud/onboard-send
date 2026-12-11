@@ -10,14 +10,23 @@ export interface EmailTemplate {
   updatedAt: number;
 }
 
+export interface TeamsTemplate {
+  id: string;
+  name: string;
+  bodyText: string;
+  updatedAt: number;
+}
+
 export interface AppSettings {
   webhookUrl: string;
   theme: ThemeMode;
   zipEncryption: ZipEncryptionMode;
   threadIndexWaitSeconds: number;
   mentionDisplayMode: 'name_and_email' | 'name_only' | 'email_only';
+  teamsEnabled: boolean;
   email1Template: EmailTemplate;
   email2Template: EmailTemplate;
+  teamsTemplate: TeamsTemplate;
   reporterCache: Record<string, string>; // Jira accountId or displayName -> verified email
 }
 

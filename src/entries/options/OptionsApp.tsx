@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { FlowSetupGuide } from '@/components/FlowSetupGuide';
 import { HtmlTemplateEditor } from '@/components/HtmlTemplateEditor';
+import { TeamsTemplateEditor } from '@/components/TeamsTemplateEditor';
 import { BlockingFrame } from '@/components/ui/blocking-frame';
 import { Toaster, toast } from '@/components/ui/toast';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -8,6 +9,7 @@ import { Label } from '@/components/ui/input';
 import {
   DEFAULT_EMAIL_1_TEMPLATE,
   DEFAULT_EMAIL_2_TEMPLATE,
+  DEFAULT_TEAMS_TEMPLATE,
   DEFAULT_SETTINGS,
   loadSettings,
   saveSettings,
@@ -17,6 +19,7 @@ import { useAutoTheme } from '@/lib/theme';
 import type {
   AppSettings,
   EmailTemplate,
+  TeamsTemplate,
   ThemeMode,
   ZipEncryptionMode,
 } from '@/lib/types';
@@ -30,7 +33,7 @@ export function OptionsApp() {
     const hash = window.location.hash.replace('#', '');
     return hash === 'flow' || hash === 'settings' ? 'settings' : 'templates';
   });
-  const [selectedSlot, setSelectedSlot] = React.useState<'email1' | 'email2'>('email1');
+  const [selectedSlot, setSelectedSlot] = React.useState<'email1' | 'email2' | 'teams'>('email1');
   const [busyStatus, setBusyStatus] = React.useState<string | null>(null);
   const setBanner = React.useCallback(
     (b: { isError?: boolean; text: string } | null) => {
@@ -89,7 +92,24 @@ export function OptionsApp() {
     persistPatch('Saving template...', next, 'Template saved.');
   };
 
+  const handleSaveTeamsTemplate = (updated: TeamsTemplate) => {
+    persistPatch(
+      'Saving Teams template...',
+      { ...settings, teamsTemplate: updated },
+      'Teams template saved.'
+    );
+  };
+
   const handleResetTemplate = () => {
+    if (selectedSlot === 'teams') {
+      const fallback = { ...DEFAULT_TEAMS_TEMPLATE, updatedAt: Date.now() };
+      persistPatch(
+        'Resetting Teams template...',
+        { ...settings, teamsTemplate: fallback },
+        'Restored default Teams template.'
+      );
+      return;
+    }
     const fallback =
       selectedSlot === 'email1'
         ? { ...DEFAULT_EMAIL_1_TEMPLATE, updatedAt: Date.now() }
@@ -167,19 +187,39 @@ export function OptionsApp() {
                 >
                   Email 2 — Password Reply
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedSlot('teams')}
+                  className={cn(
+                    'rounded-md px-4 py-1.5 text-xs font-medium transition-colors',
+                    selectedSlot === 'teams'
+                      ? 'bg-foreground text-background'
+                      : 'text-muted-foreground hover:text-foreground'
+                  )}
+                >
+                  Teams — Reporter Update
+                </button>
               </div>
 
-              <HtmlTemplateEditor
-                template={
-                  selectedSlot === 'email1'
-                    ? settings.email1Template
-                    : settings.email2Template
-                }
-                email1Subject={settings.email1Template.subject}
-                isReplyTemplate={selectedSlot === 'email2'}
-                onSaveTemplate={handleSaveTemplate}
-                onResetDefault={handleResetTemplate}
-              />
+              {selectedSlot === 'teams' ? (
+                <TeamsTemplateEditor
+                  template={settings.teamsTemplate}
+                  onSaveTemplate={handleSaveTeamsTemplate}
+                  onResetDefault={handleResetTemplate}
+                />
+              ) : (
+                <HtmlTemplateEditor
+                  template={
+                    selectedSlot === 'email1'
+                      ? settings.email1Template
+                      : settings.email2Template
+                  }
+                  email1Subject={settings.email1Template.subject}
+                  isReplyTemplate={selectedSlot === 'email2'}
+                  onSaveTemplate={handleSaveTemplate}
+                  onResetDefault={handleResetTemplate}
+                />
+              )}
             </div>
           )}
 
@@ -271,6 +311,37 @@ export function OptionsApp() {
                         </button>
                       ))}
                     </div>
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <CardHeader className="pb-4">
+                    <CardTitle>Microsoft Teams</CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-3">
+                    <Label>Reporter message</Label>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        persistPatch(
+                          'Updating Teams handoff...',
+                          { ...settings, teamsEnabled: !settings.teamsEnabled },
+                          settings.teamsEnabled ? 'Teams handoff disabled.' : 'Teams handoff enabled.'
+                        )
+                      }
+                      className={cn(
+                        'flex w-full items-center justify-between rounded-md border px-3 py-2.5 text-xs font-medium transition-colors',
+                        settings.teamsEnabled
+                          ? 'border-foreground bg-foreground text-background'
+                          : 'border-border bg-background hover:bg-accent'
+                      )}
+                    >
+                      <span>{settings.teamsEnabled ? 'Enabled' : 'Disabled'}</span>
+                      <span>{settings.teamsEnabled ? 'On' : 'Off'}</span>
+                    </button>
+                    <p className="text-xs text-muted-foreground leading-relaxed">
+                      After the password reply, opens the Teams desktop app to a chat draft addressed to the Reporter Email with your template prefilled. Apply bold formatting in Teams before sending; the draft link cannot pre-format text or create an @mention.
+                    </p>
                   </CardContent>
                 </Card>
               </div>

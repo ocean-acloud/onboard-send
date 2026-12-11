@@ -21,7 +21,7 @@ export const PARSE_JSON_SCHEMA = `{
     "zipFileName": { "type": "string" },
     "zipBase64": { "type": "string" }
   },
-  "required": ["action", "reporterEmail", "subject", "htmlBody"]
+  "required": ["action", "reporterEmail"]
 }`;
 
 const COMPOSE_DRAFT_1 = `addProperty(addProperty(addProperty(addProperty(json('{}'),'subject',body('Parse_JSON')?['subject']),'body',addProperty(json('{"contentType":"HTML"}'),'content',body('Parse_JSON')?['htmlBody'])),'toRecipients',json(concat('[{"emailAddress":{"address":"',body('Parse_JSON')?['reporterEmail'],'"}}]'))),'attachments',json(concat('[{"@odata.type":"#microsoft.graph.fileAttachment","name":"',body('Parse_JSON')?['zipFileName'],'","contentType":"application/zip","contentBytes":"',body('Parse_JSON')?['zipBase64'],'"}]')))`;
@@ -330,6 +330,21 @@ export function FlowSetupGuide({
                   <CopyValue label="Operator" value="is equal to" />
                   <CopyValue label="Right" value="send_email_1" />
                 </div>
+
+                <div className="rounded-lg border border-border p-4 space-y-3">
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    This flow handles only <span className="font-mono">send_email_1</span> and
+                    <span className="font-mono"> send_email_2</span>. Put Email 1 actions in this
+                    Condition&apos;s <strong>If yes</strong> branch and Email 2 reply actions in
+                    its <strong>If no</strong> branch. If you added the old Teams branch, first
+                    move the Email 2 actions out of the nested Condition and directly into the
+                    original <strong>If no</strong> branch; then remove the nested Condition and
+                    Teams actions. Update <span className="font-mono">Parse_JSON</span> to the
+                    schema shown above (no <span className="font-mono">message</span> property).
+                    Teams is opened by the extension after the email reply and is not sent by this
+                    flow.
+                  </p>
+                </div>
               </div>
 
               <div className="space-y-3">
@@ -345,6 +360,7 @@ export function FlowSetupGuide({
                   <ActionCard key={a.name} index={i + 1} action={a} />
                 ))}
               </div>
+
             </div>
           )}
         </div>

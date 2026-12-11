@@ -1,4 +1,4 @@
-import type { AppSettings, EmailTemplate } from './types';
+import type { AppSettings, EmailTemplate, TeamsTemplate } from './types';
 
 const STORAGE_KEY = 'onboard_send_settings_v2';
 const LEGACY_KEY_V1 = 'onboard_send_settings_v1';
@@ -27,14 +27,31 @@ export const DEFAULT_EMAIL_2_TEMPLATE: EmailTemplate = {
   updatedAt: Date.now(),
 };
 
+export const DEFAULT_TEAMS_TEMPLATE: TeamsTemplate = {
+  id: 'teams-default',
+  name: 'Teams — Reporter Update',
+  bodyText:
+    'Hi {{reporterName}}!\n\nGood day. I’m reaching out from aCloud Support.\n\nI’d like to let you know that the credentials for the newly created account {{userEmail}} have been securely shared with you via email.\n\nPlease kindly check your email. Thank you.',
+  updatedAt: Date.now(),
+};
+
+const LEGACY_DEFAULT_TEAMS_BODY =
+  'Hi {{reporterName}},\n\nGood day. I’m reaching out from aCloud Support.\n\nI’d like to let you know that the credentials for the newly created account {{userEmail}} have been securely shared with you via email.\n\nPlease kindly check your email. Thank you.';
+const PREVIOUS_DEFAULT_TEAMS_BODY =
+  'Hi @{{reporterName}},\n\nGood day. I’m reaching out from aCloud Support.\n\nI’d like to let you know that the credentials for the newly created account {{userEmail}} have been securely shared with you via email.\n\nPlease kindly check your email. Thank you.';
+const MARKDOWN_DEFAULT_TEAMS_BODY =
+  'Hi *{{reporterName}}*!\n\nGood day. I’m reaching out from aCloud Support.\n\nI’d like to let you know that the credentials for the newly created account *{{userEmail}}* have been securely shared with you via email.\n\nPlease kindly check your email. Thank you.';
+
 export const DEFAULT_SETTINGS: AppSettings = {
   webhookUrl: '',
   theme: 'system',
   zipEncryption: 'zipcrypto',
   threadIndexWaitSeconds: 5,
   mentionDisplayMode: 'email_only',
+  teamsEnabled: true,
   email1Template: DEFAULT_EMAIL_1_TEMPLATE,
   email2Template: DEFAULT_EMAIL_2_TEMPLATE,
+  teamsTemplate: DEFAULT_TEAMS_TEMPLATE,
   reporterCache: {},
 };
 
@@ -119,6 +136,23 @@ export function subscribeSettings(callback: (settings: AppSettings) => void): ()
 
 function mergeWithDefaults(saved?: Partial<AppSettings>): AppSettings {
   if (!saved) return DEFAULT_SETTINGS;
+  const savedTeamsTemplate = saved.teamsTemplate;
+  const isLegacyDefaultTeamsTemplate = [
+    LEGACY_DEFAULT_TEAMS_BODY,
+    PREVIOUS_DEFAULT_TEAMS_BODY,
+    MARKDOWN_DEFAULT_TEAMS_BODY,
+  ].includes(savedTeamsTemplate?.bodyText ?? '');
+  const teamsTemplate = {
+    ...DEFAULT_TEAMS_TEMPLATE,
+    ...(savedTeamsTemplate ?? {}),
+    bodyText: isLegacyDefaultTeamsTemplate
+      ? DEFAULT_TEAMS_TEMPLATE.bodyText
+      : savedTeamsTemplate?.bodyText ?? DEFAULT_TEAMS_TEMPLATE.bodyText,
+    updatedAt: isLegacyDefaultTeamsTemplate
+      ? DEFAULT_TEAMS_TEMPLATE.updatedAt
+      : savedTeamsTemplate?.updatedAt ?? DEFAULT_TEAMS_TEMPLATE.updatedAt,
+  };
+
   return {
     ...DEFAULT_SETTINGS,
     ...saved,
@@ -131,6 +165,8 @@ function mergeWithDefaults(saved?: Partial<AppSettings>): AppSettings {
       ...DEFAULT_EMAIL_2_TEMPLATE,
       ...(saved.email2Template ?? {}),
     },
+    teamsEnabled: saved.teamsEnabled ?? true,
+    teamsTemplate,
     reporterCache: {
       ...(saved.reporterCache ?? {}),
     },

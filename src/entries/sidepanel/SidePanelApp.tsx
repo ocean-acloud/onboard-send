@@ -4,8 +4,10 @@ import {
   ArrowLeft,
   ArrowRight,
   Check,
+  Copy,
   FileArchive,
   Mail,
+  MessageCircle,
   Reply,
   RotateCcw,
   Settings2,
@@ -25,6 +27,7 @@ import {
 } from '@/lib/desktop-fs';
 import { dispatchToPowerAutomate, validateWebhookUrl } from '@/lib/flow-client';
 import { scrapeActiveJiraTab } from '@/lib/jira-bridge';
+import { openTeamsChatDraft } from '@/lib/teams-chat';
 import {
   DEFAULT_SETTINGS,
   loadSettings,
@@ -32,7 +35,10 @@ import {
   saveSettings,
   subscribeSettings,
 } from '@/lib/storage';
-import { renderEmailTemplate } from '@/lib/template-engine';
+import {
+  renderEmailTemplate,
+  renderTeamsTemplate,
+} from '@/lib/template-engine';
 import { useAutoTheme } from '@/lib/theme';
 import type { AppSettings, BuiltZipArtifact, OnboardingDraft } from '@/lib/types';
 import {
@@ -45,13 +51,14 @@ import {
 } from '@/lib/utils';
 import { createEncryptedOnboardingZip } from '@/lib/zip-engine';
 
-type WorkflowStep = 1 | 2 | 3 | 4;
+type WorkflowStep = 1 | 2 | 3 | 4 | 5;
 
 const STEP_META: { step: WorkflowStep; label: string }[] = [
   { step: 1, label: '1. Details' },
   { step: 2, label: '2. ZIP' },
   { step: 3, label: '3. Email 1' },
   { step: 4, label: '4. Reply' },
+  { step: 5, label: '5. Teams' },
 ];
 
 export function SidePanelApp() {
@@ -78,6 +85,7 @@ export function SidePanelApp() {
     zipFingerprint: string;
   } | null>(null);
   const [email2Sent, setEmail2Sent] = React.useState(false);
+  const [teamsChatOpened, setTeamsChatOpened] = React.useState(false);
 
   const [busyStatus, setBusyStatus] = React.useState<string | null>(null);
   const setNotice = React.useCallback(
@@ -150,7 +158,17 @@ export function SidePanelApp() {
   const isZipStale = Boolean(builtZip && builtZip.fingerprint !== currentFingerprint);
 
   const updateDraft = (patch: Partial<OnboardingDraft>) => {
-    setDraft((prev) => ({ ...prev, ...patch }));
+    setDraft((prev) => {
+      const emailChanged =
+        typeof patch.reporterEmail === 'string' &&
+        prev.reporterEmail.trim().toLowerCase() !== patch.reporterEmail.trim().toLowerCase();
+      const shouldClearName = emailChanged && Boolean(prev.reporterEmail.trim());
+      return {
+        ...prev,
+        ...patch,
+        ...(shouldClearName && !('reporterName' in patch) ? { reporterName: '' } : {}),
+      };
+    });
   };
 
   const persistReporterMappingIfValid = async (currentDraft: OnboardingDraft) => {
@@ -282,6 +300,15 @@ export function SidePanelApp() {
     [settings.email2Template, draft]
   );
 
+  const renderedTeamsMessage = React.useMemo(
+    () =>
+      renderTeamsTemplate({
+        bodyText: settings.teamsTemplate.bodyText,
+        draft,
+      }),
+    [settings.teamsTemplate.bodyText, draft]
+  );
+
   const handleSendEmail1 = () =>
     runBlocking('Sending Email 1 with encrypted ZIP...', async () => {
       if (!builtZip) throw new Error('Create the ZIP archive first.');
@@ -306,7 +333,7 @@ export function SidePanelApp() {
         correlationId,
         ticket: builtZip.ticket,
         reporterEmail: exactReporter,
-        reporterName: exactReporter,
+        reporterName: draft.reporterName.trim() || exactReporter,
         subject: effectiveSubject,
         htmlBody: renderedEmail1.htmlBody,
         hasMention: renderedEmail1.hasMention,
@@ -329,6 +356,7 @@ export function SidePanelApp() {
         zipFingerprint: builtZip.fingerprint,
       });
       setEmail2Sent(false);
+      setTeamsChatOpened(false);
       setStep(4);
       setNotice({ kind: 'success', message: `Email 1 sent to ${exactReporter}.` });
     });
@@ -355,7 +383,7 @@ export function SidePanelApp() {
           correlationId: sentEmail1State.correlationId,
           ticket: builtZip.ticket,
           reporterEmail: exactReporter,
-          reporterName: exactReporter,
+          reporterName: draft.reporterName.trim() || exactReporter,
           subject: sentEmail1State.subject,
           htmlBody: renderedEmail2.htmlBody,
           hasMention: renderedEmail2.hasMention,
@@ -366,7 +394,46 @@ export function SidePanelApp() {
       );
 
       setEmail2Sent(true);
-      setNotice({ kind: 'success', message: 'Password reply sent on the same thread.' });
+      if (settings.teamsEnabled) {
+        setTeamsChatOpened(false);
+        setStep(5);
+        try {
+          await openTeamsChatDraft(draft.reporterEmail, renderedTeamsMessage);
+          setTeamsChatOpened(true);
+          setNotice({
+            kind: 'success',
+            message: 'Password reply sent. Teams chat draft opened; apply formatting in Teams and send it there.',
+          });
+        } catch (error: unknown) {
+          const reason = error instanceof Error ? error.message : 'Teams could not be opened.';
+          setNotice({
+            kind: 'error',
+            message: `Password reply sent, but the Teams chat draft could not be opened: ${reason}`,
+          });
+        }
+      } else {
+        setNotice({ kind: 'success', message: 'Password reply sent on the same thread.' });
+      }
+    });
+
+  const handleOpenTeamsChat = () =>
+    runBlocking('Opening Teams chat draft...', async () => {
+      if (!email2Sent) throw new Error('Send the password reply before opening the Teams chat.');
+      await openTeamsChatDraft(draft.reporterEmail, renderedTeamsMessage);
+      setTeamsChatOpened(true);
+      setNotice({
+        kind: 'success',
+        message: 'Teams chat draft opened. Apply formatting in Teams, then send the message.',
+      });
+    });
+
+  const handleCopyTeamsMessage = () =>
+    runBlocking('Copying Teams message...', async () => {
+      await navigator.clipboard.writeText(renderedTeamsMessage);
+      setNotice({
+        kind: 'success',
+        message: 'Teams message copied. Paste it into the chat composer.',
+      });
     });
 
   const handleReset = () =>
@@ -384,6 +451,7 @@ export function SidePanelApp() {
       setCustomSubject(null);
       setSentEmail1State(null);
       setEmail2Sent(false);
+      setTeamsChatOpened(false);
       setStep(1);
       setNotice({ kind: 'info', message: 'Ready for a new ticket.' });
     });
@@ -412,14 +480,21 @@ export function SidePanelApp() {
           </div>
 
           {/* Stepper */}
-          <nav className="grid grid-cols-4 gap-1.5" aria-label="Steps">
-            {STEP_META.map((item) => {
+          <nav
+            className={cn(
+              'grid gap-1.5',
+              settings.teamsEnabled ? 'grid-cols-5' : 'grid-cols-4'
+            )}
+            aria-label="Steps"
+          >
+            {STEP_META.filter((item) => settings.teamsEnabled || item.step !== 5).map((item) => {
               const active = step === item.step;
               const completed =
                 (item.step === 1 && Boolean(builtZip)) ||
                 (item.step === 2 && Boolean(builtZip) && step > 2) ||
                 (item.step === 3 && Boolean(sentEmail1State)) ||
-                (item.step === 4 && email2Sent);
+                (item.step === 4 && email2Sent) ||
+                (item.step === 5 && teamsChatOpened);
 
               return (
                 <button
@@ -629,6 +704,75 @@ export function SidePanelApp() {
                   >
                     <Reply className="h-4 w-4" />
                     <span>{email2Sent ? 'Resend Reply' : 'Send Password Reply'}</span>
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+          {step === 5 && settings.teamsEnabled && (
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle>Teams Chat Draft</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="rounded-lg border border-border px-4 py-3 text-xs space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-muted-foreground">To</span>
+                    <span className="font-mono font-medium">
+                      {draft.reporterEmail.trim().toLowerCase() || '—'}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-muted-foreground">Channel</span>
+                    <span className="font-medium">Direct chat — addressed by email</span>
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <Label>Teams Message Preview</Label>
+                  <div className="whitespace-pre-wrap rounded-lg border border-border bg-background p-4 text-sm leading-6">
+                    {renderedTeamsMessage}
+                  </div>
+                </div>
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  The chat draft link only fills plain text. To bold the reporter name and created
+                  account email, select each in Teams and use the formatting toolbar or Ctrl+B,
+                  then send. This is not an @mention and will not notify the reporter.
+                </p>
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  If a first-time external chat opens with an empty composer, copy the message here
+                  and paste it into Teams.
+                </p>
+
+                {teamsChatOpened && (
+                  <div className="flex items-center justify-between gap-3 rounded-lg border border-foreground bg-secondary/50 px-4 py-3 text-xs font-medium">
+                    <span>Both emails sent. Teams draft opened; send it in Teams to finish.</span>
+                    <Button size="sm" onClick={handleReset}>
+                      New Ticket
+                    </Button>
+                  </div>
+                )}
+
+                <div className="flex flex-col-reverse sm:flex-row justify-between gap-2.5 pt-1">
+                  <Button variant="outline" onClick={() => setStep(4)}>
+                    <ArrowLeft className="h-4 w-4" />
+                    <span>Back</span>
+                  </Button>
+                  <Button variant="outline" onClick={handleCopyTeamsMessage}>
+                    <Copy className="h-4 w-4" />
+                    <span>Copy Message</span>
+                  </Button>
+                  <Button
+                    onClick={handleOpenTeamsChat}
+                    disabled={
+                      !sentEmail1State ||
+                      !email2Sent ||
+                      !isValidEmail(draft.reporterEmail) ||
+                      draft.reporterEmail.trim().toLowerCase() !== sentEmail1State.reporterEmail
+                    }
+                  >
+                    <MessageCircle className="h-4 w-4" />
+                    <span>{teamsChatOpened ? 'Reopen Teams Chat' : 'Open Teams Chat'}</span>
                   </Button>
                 </div>
               </CardContent>
